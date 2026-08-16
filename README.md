@@ -1,4 +1,4 @@
-# TFM OSINT — Panel de gestión de APIs
+# TFM OSINT 
 
 Aplicación web OSINT para la agregación multi-fuente de indicadores mediante gestión
 declarativa de APIs de servicios OSINT de terceros (Shodan, VirusTotal, Hunter.io, 
