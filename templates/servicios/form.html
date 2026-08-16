@@ -1,0 +1,273 @@
+{% extends 'base.html' %}
+{% block title %}{% if servicio %}Editar{% else %}Nuevo{% endif %} servicio · Panel{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">
+    {% if servicio %}Editar: {{ servicio.nombre }}{% else %}Nuevo servicio OSINT{% endif %}
+  </h1>
+  <a href="{% url 'servicios:lista' %}" class="btn btn-sm btn-outline-secondary">Volver</a>
+</div>
+
+{{ fijos_data|json_script:"data-fijos" }}
+{{ inputs_data|json_script:"data-inputs" }}
+
+<form method="post" id="form-servicio" class="card shadow-sm">
+  {% csrf_token %}
+  <input type="hidden" name="parametros_fijos_json" id="parametros_fijos_json">
+  <input type="hidden" name="inputs_json" id="inputs_json">
+
+  <div class="card-body">
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <!-- Datos básicos -->
+    <div class="row g-3">
+      <div class="col-12">
+        <label class="form-label">Nombre *</label>
+        {{ form.nombre }}
+        {% if form.nombre.errors %}<div class="text-danger small">{{ form.nombre.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="col-12">
+        <label class="form-label">Descripción</label>
+        {{ form.descripcion }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">URL base *</label>
+        {{ form.url_base }}
+        {% if form.url_base.errors %}<div class="text-danger small">{{ form.url_base.errors|striptags }}</div>{% endif %}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Ruta / endpoint por defecto</label>
+        {{ form.endpoint }}
+        <div class="form-text">Se añade a la URL base. Usa <code>{input}</code> para incrustar el valor.</div>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Categoría</label>
+        {{ form.categoria }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">URL documentación</label>
+        {{ form.url_documentacion }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Web del proveedor</label>
+        {{ form.web_proveedor }}
+      </div>
+    </div>
+
+    <!-- Petición -->
+    <hr class="my-4">
+    <h2 class="h6 text-muted">Petición HTTP</h2>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label">Método</label>
+        {{ form.metodo_http }}
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Formato del cuerpo</label>
+        {{ form.formato_body }}
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Timeout (s)</label>
+        {{ form.timeout }}
+      </div>
+    </div>
+
+    <!-- Autenticación -->
+    <hr class="my-4">
+    <h2 class="h6 text-muted">Autenticación (API key)</h2>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label">Método de autenticación</label>
+        {{ form.metodo_auth }}
+      </div>
+      <div class="col-md-6">
+        <label class="form-label">Nombre del parámetro/cabecera</label>
+        {{ form.nombre_parametro_auth }}
+      </div>
+      <div class="col-12">
+        <label class="form-label">API key</label>
+        {{ form.api_key }}
+        <div class="form-text">En HTTP Basic, usa el formato <code>usuario:contraseña</code>.</div>
+      </div>
+    </div>
+
+    <!-- Parámetros fijos -->
+    <hr class="my-4">
+    <h2 class="h6 text-muted mb-1">Parámetros fijos</h2>
+    <p class="text-muted small">Constantes que se envían siempre (además de la key y del input).</p>
+    <div id="fijos-container"></div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-act="add-fijo">+ Añadir parámetro fijo</button>
+
+    <!-- Inputs aceptados -->
+    <hr class="my-4">
+    <h2 class="h6 text-muted mb-1">Inputs que acepta</h2>
+    <p class="text-muted small">Por cada tipo de dato: dónde viaja el valor y qué parámetros extra fijar
+      (p. ej. un <code>type</code> distinto por input).</p>
+    <div id="inputs-container"></div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-act="add-input">+ Añadir input</button>
+
+    <!-- Salida y estado -->
+    <hr class="my-4">
+    <div class="mb-3">
+      <label class="form-label">Qué devuelve la API</label>
+      {{ form.descripcion_output }}
+      <div class="form-text">Unidades de información de salida.</div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Cuándo usarla / casos de uso</label>
+      {{ form.notas_uso }}
+      <div class="form-text">Ayuda al analista a decidir si esta fuente le sirve y en qué casos.</div>
+    </div>
+    <div class="form-check form-switch">
+      {{ form.activo }}
+      <label class="form-check-label" for="{{ form.activo.id_for_label }}">Servicio activo</label>
+    </div>
+  </div>
+
+  <div class="card-footer d-flex justify-content-end gap-2">
+    <a href="{% url 'servicios:lista' %}" class="btn btn-outline-secondary">Cancelar</a>
+    <button type="submit" class="btn btn-primary">Guardar</button>
+  </div>
+</form>
+
+<!-- Plantilla: fila de parámetro {nombre, ubicacion, valor} -->
+<template id="tpl-param">
+  <div class="row g-2 mb-2 align-items-center param-row">
+    <div class="col"><input class="form-control form-control-sm" data-k="nombre" placeholder="nombre"></div>
+    <div class="col-auto">
+      <select class="form-select form-select-sm" data-k="ubicacion">
+        <option value="query">URL (query)</option>
+        <option value="header">Cabecera</option>
+        <option value="body">Cuerpo</option>
+      </select>
+    </div>
+    <div class="col"><input class="form-control form-control-sm" data-k="valor" placeholder="valor"></div>
+    <div class="col-auto">
+      <button type="button" class="btn btn-sm btn-outline-danger" data-act="del-param">✕</button>
+    </div>
+  </div>
+</template>
+
+<!-- Plantilla: tarjeta de input -->
+<template id="tpl-input">
+  <div class="card border mb-3 input-card">
+    <div class="card-body">
+      <div class="row g-2 align-items-end">
+        <div class="col-auto">
+          <label class="form-label small mb-1">Tipo</label>
+          <select class="form-select form-select-sm" data-k="tipo">
+            <option value="ip">ip</option>
+            <option value="dominio">dominio</option>
+            <option value="email">email</option>
+            <option value="hash">hash</option>
+            <option value="usuario">usuario</option>
+            <option value="telefono">telefono</option>
+            <option value="url">url</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label class="form-label small mb-1">El valor va en</label>
+          <select class="form-select form-select-sm" data-k="ubicacion_valor">
+            <option value="path">En la ruta ({input})</option>
+            <option value="query">URL (query)</option>
+            <option value="body">Cuerpo</option>
+          </select>
+        </div>
+        <div class="col">
+          <label class="form-label small mb-1">Nombre parámetro</label>
+          <input class="form-control form-control-sm" data-k="nombre_parametro" placeholder="query, domain...">
+        </div>
+        <div class="col">
+          <label class="form-label small mb-1">Endpoint propio (opcional)</label>
+          <input class="form-control form-control-sm" data-k="endpoint" placeholder="/ip_addresses/{input}">
+        </div>
+        <div class="col-auto">
+          <button type="button" class="btn btn-sm btn-outline-danger" data-act="del-input">✕</button>
+        </div>
+      </div>
+      <div class="mt-2">
+        <div class="small text-muted">Parámetros extra de este input</div>
+        <div class="extras-container"></div>
+        <button type="button" class="btn btn-sm btn-link p-0" data-act="add-extra">+ Añadir parámetro extra</button>
+      </div>
+    </div>
+  </div>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const fijosContainer = document.getElementById('fijos-container');
+  const inputsContainer = document.getElementById('inputs-container');
+  const form = document.getElementById('form-servicio');
+
+  function nuevoParam(container, data) {
+    const node = document.getElementById('tpl-param').content.firstElementChild.cloneNode(true);
+    if (data) {
+      node.querySelector('[data-k=nombre]').value = data.nombre || '';
+      node.querySelector('[data-k=ubicacion]').value = data.ubicacion || 'query';
+      node.querySelector('[data-k=valor]').value = data.valor || '';
+    }
+    container.appendChild(node);
+  }
+
+  function nuevoInput(data) {
+    data = data || {};
+    const node = document.getElementById('tpl-input').content.firstElementChild.cloneNode(true);
+    node.querySelector('[data-k=tipo]').value = data.tipo || 'ip';
+    node.querySelector('[data-k=ubicacion_valor]').value = data.ubicacion_valor || 'path';
+    node.querySelector('[data-k=nombre_parametro]').value = data.nombre_parametro || '';
+    node.querySelector('[data-k=endpoint]').value = data.endpoint || '';
+    const extras = node.querySelector('.extras-container');
+    (data.parametros_extra || []).forEach(function (e) { nuevoParam(extras, e); });
+    inputsContainer.appendChild(node);
+  }
+
+  function leerParam(row) {
+    return {
+      nombre: row.querySelector('[data-k=nombre]').value,
+      ubicacion: row.querySelector('[data-k=ubicacion]').value,
+      valor: row.querySelector('[data-k=valor]').value,
+    };
+  }
+
+  // Delegación de eventos: añadir/quitar filas.
+  document.addEventListener('click', function (ev) {
+    const btn = ev.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'add-fijo') nuevoParam(fijosContainer, null);
+    else if (act === 'add-input') nuevoInput(null);
+    else if (act === 'del-param') btn.closest('.param-row').remove();
+    else if (act === 'del-input') btn.closest('.input-card').remove();
+    else if (act === 'add-extra') nuevoParam(btn.closest('.input-card').querySelector('.extras-container'), null);
+  });
+
+  // Al enviar, serializa las secciones dinámicas a los campos ocultos.
+  form.addEventListener('submit', function () {
+    const fijos = Array.from(fijosContainer.querySelectorAll('.param-row')).map(leerParam);
+    const inputs = Array.from(inputsContainer.querySelectorAll('.input-card')).map(function (card) {
+      return {
+        tipo: card.querySelector('[data-k=tipo]').value,
+        ubicacion_valor: card.querySelector('[data-k=ubicacion_valor]').value,
+        nombre_parametro: card.querySelector('[data-k=nombre_parametro]').value,
+        endpoint: card.querySelector('[data-k=endpoint]').value,
+        parametros_extra: Array.from(card.querySelector('.extras-container').querySelectorAll('.param-row')).map(leerParam),
+      };
+    });
+    document.getElementById('parametros_fijos_json').value = JSON.stringify(fijos);
+    document.getElementById('inputs_json').value = JSON.stringify(inputs);
+  });
+
+  // Prerrelleno desde los datos del servidor.
+  (JSON.parse(document.getElementById('data-fijos').textContent) || []).forEach(function (p) {
+    nuevoParam(fijosContainer, p);
+  });
+  (JSON.parse(document.getElementById('data-inputs').textContent) || []).forEach(nuevoInput);
+})();
+</script>
+{% endblock %}

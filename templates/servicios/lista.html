@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% block title %}Servicios OSINT · Panel{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 mb-0">Servicios OSINT</h1>
+    <p class="text-muted small mb-0">Alta y administración de las APIs de terceros</p>
+  </div>
+  <a href="{% url 'servicios:crear' %}" class="btn btn-primary">+ Nuevo servicio</a>
+</div>
+
+{% if servicios %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Nombre</th>
+          <th>Categoría</th>
+          <th>Inputs</th>
+          <th>Estado</th>
+          <th>Test</th>
+          <th class="text-end"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in servicios %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <button type="button" class="btn btn-sm btn-outline-primary"
+                      data-bs-toggle="modal" data-bs-target="#info-{{ s.pk }}"
+                      title="Información sobre esta API">Info</button>
+              <div>
+                <div class="fw-semibold">{{ s.nombre }}</div>
+                <div class="text-muted small text-truncate" style="max-width: 18rem;">{{ s.url_base }}</div>
+              </div>
+            </div>
+          </td>
+          <td><span class="badge text-bg-light">{{ s.get_categoria_display }}</span></td>
+          <td>
+            <div class="d-flex flex-wrap gap-1">
+              {% for t in s.tipos_input %}
+                <span class="badge text-bg-light border">{{ t }}</span>
+              {% empty %}
+                <span class="text-muted small">—</span>
+              {% endfor %}
+            </div>
+          </td>
+          <td>
+            {% if s.activo %}
+              <form method="post" action="{% url 'servicios:toggle_activo' s.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-success" title="Clic para desactivar">activo</button>
+              </form>
+            {% elif s.test_fallido %}
+              <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                      title="No se puede activar: la última prueba falló">inactivo</button>
+            {% else %}
+              <form method="post" action="{% url 'servicios:toggle_activo' s.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Clic para activar">inactivo</button>
+              </form>
+            {% endif %}
+          </td>
+          <td>
+            {% if s.ultimo_test %}
+              <div title="{{ s.ultimo_test_detalle }} · {{ s.ultimo_test|date:'d/m/Y H:i' }}">
+                {% if s.ultimo_test_ok %}
+                  <span class="badge text-bg-success">OK</span>
+                {% else %}
+                  <span class="badge text-bg-danger">falló</span>
+                {% endif %}
+                <div class="text-muted" style="font-size:.7rem;">{{ s.ultimo_test|date:'d/m/Y H:i' }}</div>
+              </div>
+            {% else %}
+              <span class="badge text-bg-light">sin probar</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'servicios:probar' s.pk %}" class="btn btn-sm btn-outline-info">Probar</a>
+            <a href="{% url 'servicios:editar' s.pk %}" class="btn btn-sm btn-outline-secondary">Editar</a>
+            <form method="post" action="{% url 'servicios:eliminar' s.pk %}" class="d-inline"
+                  onsubmit="return confirm('¿Eliminar «{{ s.nombre|escapejs }}»?');">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger">Borrar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="text-center text-muted py-5">
+  No hay servicios todavía. Crea el primero con «Nuevo servicio».
+</div>
+{% endif %}
+
+{# Emergentes de documentación (uno por servicio) #}
+{% for s in servicios %}
+<div class="modal fade" id="info-{{ s.pk }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          {{ s.nombre }}
+          <span class="badge text-bg-light border ms-1">{{ s.get_categoria_display }}</span>
+          {% if not s.activo %}<span class="badge text-bg-secondary ms-1">inactivo</span>{% endif %}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <p>{{ s.descripcion|default:"Sin descripción." }}</p>
+
+        <h6 class="text-muted small text-uppercase mt-3">Entradas (qué acepta)</h6>
+        {% if s.inputs %}
+        <ul class="list-group list-group-flush mb-2">
+          {% for i in s.inputs %}
+          <li class="list-group-item px-0 py-1 d-flex justify-content-between">
+            <span><span class="badge text-bg-light border">{{ i.tipo }}</span></span>
+            <span class="text-muted small font-monospace">
+              {% if i.ubicacion_valor == 'path' %}en la ruta{% else %}{{ i.ubicacion_valor }}: {{ i.nombre_parametro }}{% endif %}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="text-muted small">Sin inputs configurados.</p>{% endif %}
+
+        <h6 class="text-muted small text-uppercase mt-3">Salida (qué devuelve)</h6>
+        <p class="mb-2">{{ s.descripcion_output|default:"—" }}</p>
+
+        {% if s.notas_uso %}
+        <h6 class="text-muted small text-uppercase mt-3">Cuándo usarla</h6>
+        <p class="mb-2">{{ s.notas_uso }}</p>
+        {% endif %}
+
+        <h6 class="text-muted small text-uppercase mt-3">Detalles técnicos</h6>
+        <dl class="row mb-0 small">
+          {% if s.web_proveedor %}
+          <dt class="col-sm-3">Proveedor</dt>
+          <dd class="col-sm-9"><a href="{{ s.web_proveedor }}" target="_blank" rel="noopener">{{ s.web_proveedor }}</a></dd>
+          {% endif %}
+          <dt class="col-sm-3">Autenticación</dt><dd class="col-sm-9">{{ s.get_metodo_auth_display }}</dd>
+          <dt class="col-sm-3">Petición</dt><dd class="col-sm-9">{{ s.metodo_http }} · {{ s.get_formato_body_display }} · timeout {{ s.timeout }}s</dd>
+          <dt class="col-sm-3">URL base</dt><dd class="col-sm-9 font-monospace text-break">{{ s.url_base }}{{ s.endpoint }}</dd>
+          <dt class="col-sm-3">Último test</dt>
+          <dd class="col-sm-9">
+            {% if s.ultimo_test %}
+              {% if s.ultimo_test_ok %}<span class="text-success">OK</span>{% else %}<span class="text-danger">falló</span>{% endif %}
+              · {{ s.ultimo_test_detalle }} · {{ s.ultimo_test|date:'d/m/Y H:i' }}
+            {% else %}<span class="text-muted">sin probar</span>{% endif %}
+          </dd>
+        </dl>
+      </div>
+      <div class="modal-footer">
+        {% if s.url_documentacion %}
+          <a href="{{ s.url_documentacion }}" target="_blank" rel="noopener"
+             class="btn btn-outline-primary btn-sm me-auto">Documentación oficial ↗</a>
+        {% endif %}
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

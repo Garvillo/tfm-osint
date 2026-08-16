@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Buscar · Panel OSINT{% endblock %}
+
+{% block content %}
+<h1 class="h3 mb-1">Búsqueda OSINT</h1>
+<p class="text-muted small">Introduce un dato; se consultan a la vez todas las fuentes activas que lo aceptan.</p>
+
+<form method="get" class="card shadow-sm mb-4">
+  <div class="card-body row g-2 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label small mb-1">Dato a buscar</label>
+      <input name="valor" class="form-control font-monospace" value="{{ valor }}"
+             placeholder="8.8.8.8, example.com, correo@dominio.com, +34..." required autofocus>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small mb-1">Tipo</label>
+      <select name="tipo" class="form-select">
+        <option value="">Auto-detectar</option>
+        {% for val, etq in tipos_input %}
+          <option value="{{ val }}" {% if val == tipo_sel %}selected{% endif %}>{{ val }} — {{ etq }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-primary w-100">Buscar</button>
+    </div>
+  </div>
+</form>
+
+{% if ejecutado %}
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <h2 class="h5 mb-0">
+      Resultados para <span class="font-monospace">{{ valor }}</span>
+      <span class="badge text-bg-primary">{{ tipo_label }}</span>
+    </h2>
+    <span class="text-muted small">{{ n_ok }}/{{ total }} fuentes respondieron · {{ generado|date:'d/m/Y H:i' }}</span>
+    {% if total %}
+    <div class="ms-auto d-flex align-items-center gap-2">
+      {% if guardada %}<span class="text-success small">✓ Guardada en el histórico</span>{% endif %}
+      <a class="btn btn-sm btn-outline-success"
+         href="{% url 'servicios:descargar_informe' %}?valor={{ valor|urlencode }}&tipo={{ tipo }}">
+        ⬇ Descargar informe HTML
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if sin_fuentes %}
+    <div class="alert alert-warning">
+      No hay servicios <strong>activos</strong> que acepten el tipo «{{ tipo_label }}».
+      Actívalos en la pestaña Servicios o prueba otro tipo.
+    </div>
+  {% endif %}
+
+  {% for it in items %}
+  <div class="card shadow-sm mb-3">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+      <strong>{{ it.nombre }}</strong>
+      <span class="badge text-bg-light border">{{ it.categoria }}</span>
+      {% if it.ok %}
+        <span class="badge text-bg-success">OK{% if it.status %} · {{ it.status }}{% endif %}</span>
+      {% else %}
+        <span class="badge text-bg-danger">sin datos{% if it.status %} · {{ it.status }}{% endif %}</span>
+      {% endif %}
+      {% if it.duracion_ms %}<span class="text-muted small">{{ it.duracion_ms }} ms</span>{% endif %}
+    </div>
+    <div class="card-body">
+      {% if it.error %}
+        <div class="text-danger small mb-2">{{ it.error }}</div>
+      {% endif %}
+      {% if it.campos %}
+        {# Respuesta con campos: resumen en tabla + respuesta completa plegable. #}
+        <div class="table-responsive">
+          <table class="table table-sm mb-2">
+            <tbody>
+              {% for clave, val in it.campos %}
+              <tr><th class="text-muted fw-normal small" style="width:35%">{{ clave }}</th>
+                  <td class="small font-monospace">{{ val }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if it.respuesta_texto %}
+        <details>
+          <summary class="small text-muted">Ver respuesta completa</summary>
+          <pre class="bg-body-secondary rounded p-2 small mt-2" style="max-height:20rem;overflow:auto;">{{ it.respuesta_texto }}</pre>
+        </details>
+        {% endif %}
+      {% elif it.ok and it.respuesta_texto %}
+        {# Respuesta de texto sin campos (p. ej. BotScout): se muestra tal cual, una sola vez. #}
+        <pre class="bg-body-secondary rounded p-2 small mb-0" style="max-height:20rem;overflow:auto;">{{ it.respuesta_texto }}</pre>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

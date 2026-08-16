@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Histórico · Panel OSINT{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 mb-0">Histórico de búsquedas</h1>
+    <p class="text-muted small mb-0">Búsquedas guardadas para recuperarlas más tarde</p>
+  </div>
+  <a href="{% url 'servicios:buscar' %}" class="btn btn-primary">Nueva búsqueda</a>
+</div>
+
+{% if busquedas %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Fecha</th>
+          <th>Usuario</th>
+          <th>Tipo</th>
+          <th>Dato buscado</th>
+          <th>Fuentes</th>
+          <th class="text-end"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in busquedas %}
+        <tr>
+          <td class="small text-nowrap">{{ b.fecha|date:'d/m/Y H:i' }}</td>
+          <td class="small">{{ b.usuario.username|default:'—' }}</td>
+          <td><span class="badge text-bg-light border">{{ b.tipo }}</span></td>
+          <td class="font-monospace">{{ b.valor }}</td>
+          <td class="small">{{ b.n_ok }}/{{ b.total }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'servicios:ver_busqueda' b.pk %}" class="btn btn-sm btn-outline-primary">Ver</a>
+            <a href="{% url 'servicios:descargar_busqueda' b.pk %}" class="btn btn-sm btn-outline-success">Descargar</a>
+            <form method="post" action="{% url 'servicios:eliminar_busqueda' b.pk %}" class="d-inline"
+                  onsubmit="return confirm('¿Eliminar esta búsqueda del histórico?');">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-danger">Borrar</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="text-center text-muted py-5">
+  No hay búsquedas guardadas. Haz una búsqueda y pulsa «Guardar en histórico».
+</div>
+{% endif %}
+{% endblock %}

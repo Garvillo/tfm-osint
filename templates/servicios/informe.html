@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Informe OSINT — {{ valor }}</title>
+<style>
+  body { font-family: system-ui, Arial, sans-serif; margin: 2rem auto; max-width: 60rem;
+         color: #1b1f24; line-height: 1.45; padding: 0 1rem; }
+  h1 { font-size: 1.5rem; margin-bottom: .2rem; }
+  .meta { color: #6b7280; font-size: .9rem; margin-bottom: 1.5rem; }
+  .badge { display: inline-block; padding: .1rem .5rem; border-radius: .4rem;
+           font-size: .8rem; background: #e5e7eb; }
+  .fuente { border: 1px solid #e5e7eb; border-radius: .6rem; margin-bottom: 1rem; overflow: hidden; }
+  .fuente > header { background: #f3f4f6; padding: .5rem .8rem; display: flex; gap: .6rem;
+                     align-items: center; flex-wrap: wrap; }
+  .fuente > header strong { font-size: 1.05rem; }
+  .ok { color: #067647; font-weight: 600; }
+  .ko { color: #b42318; font-weight: 600; }
+  .body { padding: .6rem .8rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th { text-align: left; color: #6b7280; font-weight: 500; width: 35%; vertical-align: top;
+       padding: .15rem .4rem; }
+  td { font-family: ui-monospace, monospace; padding: .15rem .4rem; word-break: break-word; }
+  pre { background: #f9fafb; border: 1px solid #eee; border-radius: .4rem; padding: .5rem;
+        font-size: .8rem; overflow: auto; max-height: 22rem; }
+  .err { color: #b42318; font-size: .85rem; }
+  footer { color: #9ca3af; font-size: .8rem; margin-top: 2rem; border-top: 1px solid #eee; padding-top: .6rem; }
+</style>
+</head>
+<body>
+  <h1>Informe OSINT</h1>
+  <div class="meta">
+    Dato consultado: <strong>{{ valor }}</strong> ·
+    Tipo: <span class="badge">{{ tipo_label }}</span> ·
+    {{ n_ok }}/{{ total }} fuentes respondieron ·
+    Generado el {{ generado|date:'d/m/Y H:i' }}
+  </div>
+
+  {% for it in items %}
+  <div class="fuente">
+    <header>
+      <strong>{{ it.nombre }}</strong>
+      <span class="badge">{{ it.categoria }}</span>
+      {% if it.ok %}<span class="ok">OK{% if it.status %} · {{ it.status }}{% endif %}</span>
+      {% else %}<span class="ko">sin datos{% if it.status %} · {{ it.status }}{% endif %}</span>{% endif %}
+      {% if it.duracion_ms %}<span style="color:#9ca3af;font-size:.85rem;">{{ it.duracion_ms }} ms</span>{% endif %}
+    </header>
+    <div class="body">
+      {% if it.error %}<div class="err">{{ it.error }}</div>{% endif %}
+      {% if it.campos %}
+        <table><tbody>
+          {% for clave, val in it.campos %}
+          <tr><th>{{ clave }}</th><td>{{ val }}</td></tr>
+          {% endfor %}
+        </tbody></table>
+      {% elif it.ok and it.respuesta_texto %}
+        <pre>{{ it.respuesta_texto }}</pre>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+  <footer>Panel OSINT — informe generado automáticamente a partir de las APIs configuradas.</footer>
+</body>
+</html>
